@@ -53,6 +53,7 @@ async function ensureSchema(client) {
     setup_notes TEXT DEFAULT '',
     balloon_colors TEXT DEFAULT '',
     delivery_time TEXT DEFAULT '',
+    delivery_order INTEGER NOT NULL DEFAULT 0,
     collection_time TEXT DEFAULT '',
     delivered INTEGER NOT NULL DEFAULT 0,
     collected INTEGER NOT NULL DEFAULT 0,
@@ -83,10 +84,12 @@ async function ensureSchema(client) {
     slot INTEGER PRIMARY KEY,
     driver_name TEXT DEFAULT '',
     vehicle_name TEXT DEFAULT '',
+    operator_name TEXT DEFAULT '',
+    bag_numbers TEXT DEFAULT '',
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`);
 
-  // Shared Kevin packing checklist. Every device reads/writes the same Turso rows.
+  // Shared packing checklist. Every device reads/writes the same Turso rows.
   await client.execute(`CREATE TABLE IF NOT EXISTS packing_checks (
     booking_external_id TEXT NOT NULL,
     item_key TEXT NOT NULL,
@@ -97,19 +100,25 @@ async function ensureSchema(client) {
 
   try { await client.execute("ALTER TABLE bookings ADD COLUMN assigned_driver TEXT DEFAULT ''"); } catch (_) {}
   try { await client.execute("ALTER TABLE bookings ADD COLUMN assigned_vehicle TEXT DEFAULT ''"); } catch (_) {}
+  try { await client.execute("ALTER TABLE bookings ADD COLUMN delivery_order INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+  try { await client.execute("ALTER TABLE transport_slots ADD COLUMN operator_name TEXT DEFAULT ''"); } catch (_) {}
+  try { await client.execute("ALTER TABLE transport_slots ADD COLUMN bag_numbers TEXT DEFAULT ''"); } catch (_) {}
 
   const defaults = [
-    [1, '', 'Bantam'],
-    [2, '', 'Vehicle 2'],
-    [3, '', 'Vehicle 3'],
-    [4, '', 'Vehicle 4']
+    [1, '', 'Bantam', '', ''],
+    [2, '', 'Vehicle 2', '', ''],
+    [3, '', 'Vehicle 3', '', ''],
+    [4, '', 'Vehicle 4', '', '']
   ];
-  for (const [slot, driver, vehicle] of defaults) {
+  for (const [slot, driver, vehicle, operator, bags] of defaults) {
     await client.execute({
-      sql: `INSERT OR IGNORE INTO transport_slots (slot, driver_name, vehicle_name) VALUES (?, ?, ?)`,
-      args: [slot, driver, vehicle]
+      sql: `INSERT OR IGNORE INTO transport_slots (slot, driver_name, vehicle_name, operator_name, bag_numbers) VALUES (?, ?, ?, ?, ?)`,
+      args: [slot, driver, vehicle, operator, bags]
     });
   }
+
+  // Remove legacy prefilled driver names. Driver names are now always entered manually in the Drivers tab.
+  await client.execute("UPDATE transport_slots SET driver_name = '', updated_at = CURRENT_TIMESTAMP WHERE lower(trim(driver_name)) IN ('thomas','mike')");
 
   await client.execute('CREATE INDEX IF NOT EXISTS idx_bookings_date ON bookings(booking_date)');
   await client.execute('CREATE INDEX IF NOT EXISTS idx_bookings_business ON bookings(business)');
@@ -122,11 +131,13 @@ async function listTables(client) {
 }
 
 async function readTransportSlots(client) {
-  const rs = await client.execute('SELECT slot, driver_name, vehicle_name FROM transport_slots ORDER BY slot');
+  const rs = await client.execute('SELECT slot, driver_name, vehicle_name, operator_name, bag_numbers FROM transport_slots ORDER BY slot');
   return rs.rows.map(r => ({
     slot: Number(r[0]),
     driver_name: text(r[1]),
-    vehicle_name: text(r[2])
+    vehicle_name: text(r[2]),
+    operator_name: text(r[3]),
+    bag_numbers: text(r[4])
   }));
 }
 
@@ -136,13 +147,15 @@ async function saveTransportSlots(client, slots) {
     const slot = Number(s.slot);
     if (![1, 2, 3, 4].includes(slot)) continue;
     await client.execute({
-      sql: `INSERT INTO transport_slots (slot, driver_name, vehicle_name, updated_at)
-            VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+      sql: `INSERT INTO transport_slots (slot, driver_name, vehicle_name, operator_name, bag_numbers, updated_at)
+            VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             ON CONFLICT(slot) DO UPDATE SET
               driver_name=excluded.driver_name,
               vehicle_name=excluded.vehicle_name,
+              operator_name=excluded.operator_name,
+              bag_numbers=excluded.bag_numbers,
               updated_at=CURRENT_TIMESTAMP`,
-      args: [slot, text(s.driver_name).trim(), text(s.vehicle_name).trim()]
+      args: [slot, text(s.driver_name).trim(), text(s.vehicle_name).trim(), text(s.operator_name).trim(), text(s.bag_numbers).trim()]
     });
   }
   return readTransportSlots(client);
@@ -214,6 +227,7 @@ function bookingParams(b, index) {
     setup_notes: text(b.setup ?? b.setup_notes),
     balloon_colors: text(b.balloonColors ?? b.balloon_colors),
     delivery_time: text(b._delivTime ?? b.delivery_time),
+    delivery_order: Math.max(0, Number(b._deliveryOrder ?? b.delivery_order ?? 0) || 0),
     collection_time: text(b._collectTime ?? b.collection_time),
     delivered: boolInt(b._delivered ?? b.delivered),
     collected: boolInt(b._collected ?? b.collected),
@@ -230,9 +244,9 @@ async function upsertBookings(client, bookings) {
     await client.execute({
       sql: `INSERT INTO bookings (
         external_id,business,customer_name,phone,address,booking_date,collection_date,status,
-        product_name,extras,notes,setup_notes,balloon_colors,delivery_time,collection_time,
+        product_name,extras,notes,setup_notes,balloon_colors,delivery_time,delivery_order,collection_time,
         delivered,collected,hub_notes,assigned_driver,assigned_vehicle,updated_at
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
       ON CONFLICT(business, external_id) DO UPDATE SET
         customer_name=excluded.customer_name,
         phone=excluded.phone,
@@ -245,7 +259,8 @@ async function upsertBookings(client, bookings) {
         notes=excluded.notes,
         setup_notes=excluded.setup_notes,
         balloon_colors=excluded.balloon_colors,
-        delivery_time=excluded.delivery_time,
+        delivery_time=CASE WHEN bookings.delivery_time <> '' THEN bookings.delivery_time ELSE excluded.delivery_time END,
+        delivery_order=CASE WHEN bookings.delivery_order > 0 THEN bookings.delivery_order ELSE excluded.delivery_order END,
         collection_time=excluded.collection_time,
         -- Operational progress must survive a CSV re-import.
         delivered=bookings.delivered,
@@ -256,7 +271,7 @@ async function upsertBookings(client, bookings) {
         updated_at=CURRENT_TIMESTAMP`,
       args: [
         p.external_id,p.business,p.customer_name,p.phone,p.address,p.booking_date,p.collection_date,p.status,
-        p.product_name,p.extras,p.notes,p.setup_notes,p.balloon_colors,p.delivery_time,p.collection_time,
+        p.product_name,p.extras,p.notes,p.setup_notes,p.balloon_colors,p.delivery_time,p.delivery_order,p.collection_time,
         p.delivered,p.collected,p.hub_notes,p.assigned_driver,p.assigned_vehicle
       ]
     });
@@ -267,6 +282,7 @@ async function upsertBookings(client, bookings) {
 
 const editableFieldMap = {
   _delivTime: 'delivery_time',
+  _deliveryOrder: 'delivery_order',
   _collectTime: 'collection_time',
   _delivered: 'delivered',
   _collected: 'collected',
@@ -279,7 +295,7 @@ const editableFieldMap = {
 async function updateBookingFieldInDb(client, externalId, field, value) {
   const col = editableFieldMap[field];
   if (!col) throw new Error('This booking field is not allowed to sync.');
-  const val = (field === '_delivered' || field === '_collected') ? boolInt(value) : text(value);
+  const val = (field === '_delivered' || field === '_collected') ? boolInt(value) : field === '_deliveryOrder' ? Math.max(0, Number(value) || 0) : text(value);
   const rs = await client.execute({
     sql: `UPDATE bookings SET "${col}" = ?, updated_at = CURRENT_TIMESTAMP WHERE business = 'bbb' AND external_id = ?`,
     args: [val, text(externalId)]

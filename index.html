@@ -495,6 +495,7 @@
   <div class="tab" onclick="showTab('calendar',this)" data-tab="calendar"><span class="tab-icon">📅</span>Calendar</div>
   <div class="tab" onclick="showTab('all',this)" data-tab="all"><span class="tab-icon">📋</span>All</div>
   <div class="tab" onclick="showTab('weekend',this)" data-tab="weekend"><span class="tab-icon">🚚</span>Weekend</div>
+  <div class="tab" onclick="showTab('route',this)" data-tab="route"><span class="tab-icon">🔢</span>Route</div>
   <div class="tab" onclick="showTab('drivers',this)" data-tab="drivers"><span class="tab-icon">👥</span>Drivers</div>
   <div class="tab" onclick="showTab('packing',this)" data-tab="packing"><span class="tab-icon">📦</span>Packing</div>
   <div class="tab" onclick="showTab('import',this)" data-tab="import"><span class="tab-icon">📲</span>Import</div>
@@ -568,17 +569,37 @@
 
 
 
+<!-- DELIVERY ROUTE / PLANNING -->
+<div class="page" id="page-route">
+  <div style="margin-top:12px;">
+    <div class="card" style="background:linear-gradient(135deg,#e0f7fa,#f3e5f5);border:none;">
+      <div style="font-size:17px;font-weight:900;margin-bottom:5px;">🔢 Bubble Bounce Delivery Planning</div>
+      <div style="font-size:12px;color:#555;line-height:1.6;">This is a manual delivery plan — not an automatic map route. Choose a delivery day, then give each customer a delivery number and time. The whole team sees the same order after Sync DB.</div>
+    </div>
+    <div class="card">
+      <div style="display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:end;">
+        <button class="btn btn-gray" onclick="shiftRouteDate(-1)">‹ Day</button>
+        <label style="font-size:11px;font-weight:900;">Delivery day<input id="route-date" type="date" onchange="renderRoutePlanner()" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin-top:4px;"></label>
+        <button class="btn btn-gray" onclick="shiftRouteDate(1)">Day ›</button>
+      </div>
+      <button class="btn btn-blue" style="width:100%;margin-top:9px;" onclick="syncRoutePlanner()">🔄 Sync DB & Refresh Delivery Plan</button>
+    </div>
+    <div id="route-summary"></div>
+    <div id="route-planner-list"></div>
+  </div>
+</div>
+
 <!-- DRIVERS -->
 <div class="page" id="page-drivers">
   <div style="margin-top:12px;">
     <div class="card" style="background:linear-gradient(135deg,#e0f7fa,#fce4ec);border:none;">
-      <div style="font-size:17px;font-weight:900;margin-bottom:5px;">👥 Bubble Bounce Inflatables Drivers & Vehicles</div>
-      <div style="font-size:12px;color:#555;line-height:1.6;">Enter the four driver names and four vehicle names below. They are saved to Turso and stay the same on every device until you change them manually. Driver and vehicle are still assigned separately to each booking on Home.</div>
+      <div style="font-size:17px;font-weight:900;margin-bottom:5px;">👥 Bubble Bounce Inflatables Drivers, Cars, Operators & Bags</div>
+      <div style="font-size:12px;color:#555;line-height:1.6;">Set up the four Bubble Bounce delivery teams below. Driver names, car names and operator names are entered manually. Select Bubble Bags 1–6 and Castle Bags 1–5 for each team. Everything is saved to Turso and stays the same on every device until you change it manually. Bookings are still allocated manually.</div>
     </div>
     <div class="card">
-      <div style="font-size:15px;font-weight:900;margin-bottom:8px;">✏️ Saved Driver & Vehicle Names</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:8px;">✏️ Saved Driver → Car → Operator → Bubble / Castle Bags</div>
       <div id="transport-settings-grid"></div>
-      <button class="btn btn-pink" style="width:100%;margin-top:10px;" onclick="saveTransportSettings()">💾 Save Driver & Vehicle Names</button>
+      <button class="btn btn-pink" style="width:100%;margin-top:10px;" onclick="saveTransportSettings()">💾 Save Delivery Team Details</button>
       <div id="transport-settings-status" style="font-size:11px;color:#777;text-align:center;margin-top:7px;"></div>
     </div>
     <div id="drivers-board"></div>
@@ -593,10 +614,6 @@
       <div style="font-size:12px;color:#555;line-height:1.6;">Everything that must leave with each booking — main equipment, booked extras, motors/blowers and the standard setup kit. <strong>The packing checklist is shared through Turso</strong>, so everyone sees the same ticks after syncing.</div>
       <button class="btn btn-blue" style="width:100%;margin-top:10px;" onclick="refreshSharedPacking()">🔄 Refresh Shared Packing from DB</button>
       <div id="packing-db-status" style="font-size:11px;color:#777;text-align:center;margin-top:6px;">Shared Bubble Bounce Inflatables packing data</div>
-    </div>
-    <div class="card" style="background:#fff3cd;border:3px solid #f59e0b;text-align:center;padding:16px;margin-bottom:12px;">
-      <div style="font-size:21px;font-weight:1000;color:#8a4b00;line-height:1.3;">⚠️ KEVIN — IMPORTANT PACKING REMINDER</div>
-      <div style="font-size:16px;font-weight:900;color:#5f3700;line-height:1.55;margin-top:8px;">MAKE SURE EACH BAG IS FULLY PACKED AND CHECKED.<br>FETCH THE BANTAM KEYS AND BRING THE CAR UP.</div>
     </div>
     <div class="packing-toolbar">
       <input type="date" id="pack-from" onchange="renderPacking()">
@@ -697,11 +714,30 @@ const BBB_CASTLES = {
 };
 
 const DEFAULT_TRANSPORT_SLOTS = [
-  {slot:1, driver_name:'', vehicle_name:'Bantam'},
-  {slot:2, driver_name:'', vehicle_name:'Vehicle 2'},
-  {slot:3, driver_name:'', vehicle_name:'Vehicle 3'},
-  {slot:4, driver_name:'', vehicle_name:'Vehicle 4'}
+  {slot:1, driver_name:'', vehicle_name:'Bantam', operator_name:'', bag_numbers:''},
+  {slot:2, driver_name:'', vehicle_name:'Vehicle 2', operator_name:'', bag_numbers:''},
+  {slot:3, driver_name:'', vehicle_name:'Vehicle 3', operator_name:'', bag_numbers:''},
+  {slot:4, driver_name:'', vehicle_name:'Vehicle 4', operator_name:'', bag_numbers:''}
 ];
+
+const BUBBLE_BAG_OPTIONS = [1,2,3,4,5,6].map(n => `Bubble Bag ${n}`);
+const CASTLE_BAG_OPTIONS = [1,2,3,4,5].map(n => `Castle Bag ${n}`);
+const ALL_BAG_OPTIONS = [...BUBBLE_BAG_OPTIONS, ...CASTLE_BAG_OPTIONS];
+
+function selectedBagSet(value) {
+  return new Set(String(value || '').split(/[,;|]/).map(x => x.trim()).filter(Boolean));
+}
+function bagChoiceHtml(slot, value) {
+  const selected = selectedBagSet(value);
+  const group = (title, options) => `<div style="border:1px solid #e5e5e5;border-radius:10px;padding:8px;background:white;">
+    <div style="font-size:11px;font-weight:1000;color:#555;margin-bottom:6px;">${title}</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;">${options.map(label => `<label style="font-size:10px;font-weight:800;display:flex;gap:4px;align-items:center;"><input type="checkbox" name="bag-choice-${slot}" value="${label}" ${selected.has(label)?'checked':''}>${label.replace(' Bag ',' ')}</label>`).join('')}</div>
+  </div>`;
+  return `<div style="grid-column:1/-1;"><div style="font-size:11px;font-weight:800;margin-bottom:4px;">Bag Numbers</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">${group('🫧 Bubble Bags 1–6',BUBBLE_BAG_OPTIONS)}${group('🏰 Castle Bags 1–5',CASTLE_BAG_OPTIONS)}</div></div>`;
+}
+function collectBagChoices(slot) {
+  return [...document.querySelectorAll(`input[name="bag-choice-${slot}"]:checked`)].map(x => x.value).join(', ');
+}
 
 let allBookings = [];
 let importedBBB = null;
@@ -726,8 +762,10 @@ function normalizeTransportSlots(slots) {
     const found = map.get(def.slot) || {};
     return {
       slot: def.slot,
-      driver_name: String(found.driver_name ?? def.driver_name ?? '').trim(),
-      vehicle_name: String(found.vehicle_name ?? def.vehicle_name ?? '').trim()
+      driver_name: (() => { const n=String(found.driver_name ?? def.driver_name ?? '').trim(); return /^(thomas|mike)$/i.test(n) ? '' : n; })(),
+      vehicle_name: String(found.vehicle_name ?? def.vehicle_name ?? '').trim(),
+      operator_name: String(found.operator_name ?? def.operator_name ?? '').trim(),
+      bag_numbers: String(found.bag_numbers ?? def.bag_numbers ?? '').trim()
     };
   });
 }
@@ -736,6 +774,10 @@ function vehicleKey(slot){ return `vehicle-${slot}`; }
 function driverSlot(slot){ return transportSlots.find(x=>Number(x.slot)===Number(slot)) || DEFAULT_TRANSPORT_SLOTS[slot-1]; }
 function driverDisplay(slot){ const s=driverSlot(slot); return s && s.driver_name ? s.driver_name : `Driver ${slot}`; }
 function vehicleDisplay(slot){ const s=driverSlot(slot); return s && s.vehicle_name ? s.vehicle_name : `Vehicle ${slot}`; }
+function operatorDisplay(slot){ const s=driverSlot(slot); return s && s.operator_name ? s.operator_name : 'Operator not set'; }
+function bagDisplay(slot){ const s=driverSlot(slot); return s && s.bag_numbers ? s.bag_numbers : 'Bag numbers not set'; }
+function assignmentSlot(value){ const m=String(value||'').match(/(?:driver|vehicle)-([1-4])/i); return m ? Number(m[1]) : 0; }
+function teamSlotForBooking(b){ return assignmentSlot(b?._assignedDriver) || assignmentSlot(b?._assignedVehicle) || 0; }
 function normalizeDriverAssignment(value){
   const v=String(value||'').trim(); if(!v)return '';
   let m=v.match(/^driver-([1-4])$/i); if(m)return driverKey(+m[1]);
@@ -1131,6 +1173,7 @@ function bookingCard(b, showDate = true) {
         </div>
       </div>
       ${showDate ? `<div class="book-meta">📅 ${formatDateNice(b.date)}${b.edate && b.edate !== b.date ? ' → ' + formatDateNice(b.edate) : ''}</div>` : ''}
+      ${Number(b._deliveryOrder||0)>0 ? `<div class="book-meta" style="font-weight:900;color:#6a1b9a;">🔢 Delivery Order: ${Number(b._deliveryOrder)}</div>` : ''}
       ${(b._delivTime || b._collectTime) ? `<div class="book-meta">⏰ ${b._delivTime ? 'Deliver ' + b._delivTime : ''}${b._delivTime && b._collectTime ? ' · ' : ''}${b._collectTime ? 'Collect ' + b._collectTime : ''}</div>` : ''}
       <div class="book-meta">🏰 ${product}</div>
       ${extras.length ? `<div class="book-meta">➕ ${extras.join(', ')}</div>` : ''}
@@ -1180,11 +1223,13 @@ function openModal(uid) {
       ${b.m2 ? `<div class="detail-row"><span class="detail-label">⚡ Motor 2</span><span class="detail-value">${b.m2}</span></div>` : ''}
       ${b.setup ? `<div class="detail-row"><span class="detail-label">📝 Setup</span><span class="detail-value">${b.setup}</span></div>` : ''}
       ${b.balloonColors ? `<div class="detail-row"><span class="detail-label">🎈 Balloon Colours</span><span class="detail-value">${b.balloonColors}</span></div>` : ''}
-      ${b._delivTime ? `<div class="detail-row"><span class="detail-label">⏰ Delivery Time</span><span class="detail-value">${b._delivTime}</span></div>` : ''}
-      ${b._collectTime ? `<div class="detail-row"><span class="detail-label">⏰ Collection Time</span><span class="detail-value">${b._collectTime}</span></div>` : ''}
+      <div class="detail-row"><span class="detail-label">🔢 Delivery Order</span><span class="detail-value"><input type="number" min="1" step="1" value="${Number(b._deliveryOrder||0)||''}" placeholder="1, 2, 3..." onchange="updateDeliveryOrder('${b._id}',this.value)" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:8px;"></span></div>
+      <div class="detail-row"><span class="detail-label">⏰ Delivery Time</span><span class="detail-value"><input type="time" value="${escHtml(b._delivTime||'')}" onchange="updateTime('${b._id}','deliv',this.value)" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:8px;"></span></div>
+      <div class="detail-row"><span class="detail-label">⏰ Collection Time</span><span class="detail-value"><input type="time" value="${escHtml(b._collectTime||'')}" onchange="updateTime('${b._id}','collect',this.value)" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:8px;"></span></div>
       ${b.notes ? `<div class="detail-row"><span class="detail-label">📦 Packing Notes</span><span class="detail-value">${b.notes}</span></div>` : ''}
       <div class="detail-row"><span class="detail-label">🚚 Assigned Driver</span><span class="detail-value"><select onchange="updateAssignedDriver('${b._id}',this.value)" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:8px;">${driverAssignmentOptions(b._assignedDriver)}</select></span></div>
       <div class="detail-row"><span class="detail-label">🚙 Assigned Vehicle</span><span class="detail-value"><select onchange="updateAssignedVehicle('${b._id}',this.value)" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:8px;">${vehicleAssignmentOptions(b._assignedVehicle)}</select></span></div>
+      ${teamSlotForBooking(b) ? `<div class="detail-row"><span class="detail-label">👷 Operator(s)</span><span class="detail-value">${escHtml(operatorDisplay(teamSlotForBooking(b)))}</span></div><div class="detail-row"><span class="detail-label">🎒 Bag Number(s)</span><span class="detail-value">${escHtml(bagDisplay(teamSlotForBooking(b)))}</span></div>` : ''}
     </div>
 
     <div class="book-actions" style="margin-top:14px;">
@@ -1288,6 +1333,13 @@ function updateTime(uid, type, val) {
   updateBookingField(uid, field, val);
   // Re-sort and re-render the weekend view to keep timeline order
   renderWeekend();
+  renderRoutePlanner();
+}
+
+function updateDeliveryOrder(uid, val) {
+  const n = Math.max(0, parseInt(val, 10) || 0);
+  updateBookingField(uid, '_deliveryOrder', n);
+  renderDashboard(); renderAll(); renderDrivers(); renderRoutePlanner();
 }
 
 function updateBookingField(uid, field, val) {
@@ -1299,7 +1351,7 @@ function updateBookingField(uid, field, val) {
     if (idx >= 0) importedBBB[idx][field] = val;
     try { localStorage.setItem('hub_bbb', JSON.stringify(importedBBB)); } catch(e) {}
   }
-  if (currentStaffPin && ['_delivTime','_collectTime','_delivered','_collected','_hubNotes','_assignedDriver','_assignedVehicle','status'].includes(field)) {
+  if (currentStaffPin && ['_delivTime','_deliveryOrder','_collectTime','_delivered','_collected','_hubNotes','_assignedDriver','_assignedVehicle','status'].includes(field)) {
     trackDbWrite(apiCall('update-booking', {
       method: 'POST',
       body: { externalId: b.id, field, value: val }
@@ -1661,6 +1713,7 @@ function showTab(t, el) {
     else renderPacking();
   }
   if (t === 'drivers') renderDrivers();
+  if (t === 'route') renderRoutePlanner();
 }
 
 // IMPORT
@@ -1753,6 +1806,7 @@ function csvRowToBooking(row, idx) {
     setup: setup,
     balloonColors: balloons,
     _delivTime: timeWindow,
+    _deliveryOrder: Math.max(0, parseInt(row['delivery order'] || row['route order'] || row['sequence'] || '0',10) || 0),
     _collectTime: row['collection time'] || row['collect time'] || '',
     _fromCSV: true,
     _hubNotes: '',
@@ -1800,7 +1854,8 @@ function mergeHubFields(newBookings, oldBookings) {
       _hubNotes: old._hubNotes || '',
       _assignedDriver: old._assignedDriver || b._assignedDriver || '',
       _assignedVehicle: old._assignedVehicle || b._assignedVehicle || '',
-      _delivTime: b._delivTime || old._delivTime || '',
+      _delivTime: old._delivTime || b._delivTime || '',
+      _deliveryOrder: Number(old._deliveryOrder || b._deliveryOrder || 0),
       _collectTime: b._collectTime || old._collectTime || '',
       _delivered: !!old._delivered,
       _collected: !!old._collected
@@ -1845,7 +1900,7 @@ function applyImport(bookings, label, silent) {
   }
 
   syncAll(true);
-  if (!silent) alert(`✅ ${count} Bubble Bounce Inflatables bookings loaded. Operational progress already saved in Turso (delivered, collected, hub notes, driver and vehicle) is protected when the same CSV is imported again.`);
+  if (!silent) alert(`✅ ${count} Bubble Bounce Inflatables bookings loaded. Operational planning already saved in Turso (delivery order/time, delivered, collected, hub notes, driver and vehicle) is protected when the same CSV is imported again.`);
 }
 
 function loadPaste() {
@@ -1868,12 +1923,12 @@ function loadPaste() {
 
 function updateAssignedDriver(uid, val) {
   updateBookingField(uid, '_assignedDriver', normalizeDriverAssignment(val));
-  renderDashboard(); renderWeekend(); renderCalendar(); renderAll(); renderDrivers();
+  renderDashboard(); renderWeekend(); renderCalendar(); renderAll(); renderDrivers(); renderRoutePlanner(); renderPacking();
 }
 
 function updateAssignedVehicle(uid, val) {
   updateBookingField(uid, '_assignedVehicle', normalizeVehicleAssignment(val));
-  renderDashboard(); renderWeekend(); renderCalendar(); renderAll(); renderDrivers(); renderPacking();
+  renderDashboard(); renderWeekend(); renderCalendar(); renderAll(); renderDrivers(); renderPacking(); renderRoutePlanner();
 }
 
 function csvEscape(v) {
@@ -1884,14 +1939,18 @@ function csvEscape(v) {
 function downloadBubbleBounceCSV() {
   const rows = allBookings.filter(b => b.status !== 'cancelled');
   if (!rows.length) { alert('No Bubble Bounce Inflatables bookings are available to download.'); return; }
-  const headers = ['Date','Collection Date','Customer','Phone','Address','Products','Extras','Delivery Time','Collection Time','Assigned Driver','Assigned Vehicle','Status','Packing Notes','Setup Notes','Balloon Colours'];
-  const data = rows.map(b => [
-    b.date || '', b.edate || '', b.name || '', b.phone || '', b.addr || '',
-    getCastleName('bbb', b.castleId, b) || '',
-    Array.isArray(b.extras) ? b.extras.join(' | ') : (b.extras || ''),
-    b._delivTime || '', b._collectTime || '', driverAssignmentLabel(b._assignedDriver), vehicleAssignmentLabel(b._assignedVehicle), b.status || '',
-    b.notes || '', b.setup || '', b.balloonColors || ''
-  ]);
+  const headers = ['Date','Delivery Order','Collection Date','Customer','Phone','Address','Products','Extras','Delivery Time','Collection Time','Assigned Driver','Assigned Vehicle','Operator(s)','Bag Number(s)','Status','Packing Notes','Setup Notes','Balloon Colours'];
+  const data = rows.map(b => {
+    const slot = teamSlotForBooking(b);
+    return [
+      b.date || '', Number(b._deliveryOrder || 0) || '', b.edate || '', b.name || '', b.phone || '', b.addr || '',
+      getCastleName('bbb', b.castleId, b) || '',
+      Array.isArray(b.extras) ? b.extras.join(' | ') : (b.extras || ''),
+      b._delivTime || '', b._collectTime || '', driverAssignmentLabel(b._assignedDriver), vehicleAssignmentLabel(b._assignedVehicle),
+      slot ? operatorDisplay(slot) : '', slot ? bagDisplay(slot) : '', b.status || '',
+      b.notes || '', b.setup || '', b.balloonColors || ''
+    ];
+  });
   const csv = [headers, ...data].map(r => r.map(csvEscape).join(',')).join('\r\n');
   const blob = new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
@@ -1903,7 +1962,7 @@ function downloadBubbleBounceCSV() {
 function syncAll(silent = false) {
   allBookings = [];
   if (importedBBB) importedBBB.forEach(b => allBookings.push({ ...b, _source: 'bbb', _id: `bbb_${b.id}` }));
-  updateStats(); renderDashboard(); renderWeekend(); renderCalendar(); renderAll(); renderDrivers(); renderPacking();
+  updateStats(); renderDashboard(); renderWeekend(); renderCalendar(); renderAll(); renderDrivers(); renderPacking(); renderRoutePlanner();
   const total = allBookings.length;
   document.getElementById('header-sub').textContent = total
     ? `${total} Bubble Bounce Inflatables booking${total !== 1 ? 's' : ''} loaded · Tap 🔄 to refresh`
@@ -1920,12 +1979,12 @@ function clearLocalBookingCache() {
   if (el) { el.textContent = 'Not loaded'; el.style.color = '#888'; }
   importedBBB = [];
   allBookings = [];
-  updateStats(); renderDashboard(); renderWeekend(); renderCalendar(); renderAll(); renderDrivers(); renderPacking();
+  updateStats(); renderDashboard(); renderWeekend(); renderCalendar(); renderAll(); renderDrivers(); renderPacking(); renderRoutePlanner();
 }
 
 async function clearAllImports() {
   if (!currentStaffPin) { alert('Please sign in before clearing Bubble Bounce Inflatables bookings.'); return; }
-  if (!confirm('⚠️ CLEAR ALL BUBBLE BOUNCE INFLATABLES BOOKINGS?\n\nThis will permanently delete every Bubble Bounce Inflatables booking from the shared Turso database on ALL devices. Driver and vehicle names will stay saved.')) return;
+  if (!confirm('⚠️ CLEAR ALL BUBBLE BOUNCE INFLATABLES BOOKINGS?\n\nThis will permanently delete every Bubble Bounce Inflatables booking from the shared Turso database on ALL devices. Driver, car, operator and bag details will stay saved.')) return;
   if (!confirm('Final confirmation: permanently delete ALL Bubble Bounce Inflatables bookings from Turso?')) return;
   const sub = document.getElementById('header-sub');
   if (sub) sub.textContent = 'Deleting Bubble Bounce Inflatables bookings from Turso…';
@@ -1968,10 +2027,14 @@ function loadPersistedTransportSettings(){
 
 function renderTransportSettings(){
   const grid=document.getElementById('transport-settings-grid'); if(!grid)return;
-  grid.innerHTML=transportSlots.map(s=>`<div style="display:grid;grid-template-columns:58px 1fr 1fr;gap:7px;align-items:center;margin-bottom:8px;">
-    <div style="font-size:12px;font-weight:900;color:var(--purple);">Slot ${s.slot}</div>
-    <input id="driver-name-${s.slot}" type="text" value="${escHtml(s.driver_name||'')}" placeholder="Driver ${s.slot} name" style="width:100%;padding:9px;border:1px solid #ddd;border-radius:8px;">
-    <input id="vehicle-name-${s.slot}" type="text" value="${escHtml(s.vehicle_name||'')}" placeholder="Vehicle ${s.slot} name" style="width:100%;padding:9px;border:1px solid #ddd;border-radius:8px;">
+  grid.innerHTML=transportSlots.map(s=>`<div style="border:1px solid var(--border);border-radius:12px;padding:11px;margin-bottom:10px;background:#fafafa;">
+    <div style="font-size:13px;font-weight:1000;color:var(--purple);margin-bottom:8px;">Delivery Team ${s.slot}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <label style="font-size:11px;font-weight:800;">Driver Name<input id="driver-name-${s.slot}" type="text" value="${escHtml(s.driver_name||'')}" placeholder="Type driver name" style="width:100%;padding:9px;border:1px solid #ddd;border-radius:8px;margin-top:4px;"></label>
+      <label style="font-size:11px;font-weight:800;">Car / Vehicle<input id="vehicle-name-${s.slot}" type="text" value="${escHtml(s.vehicle_name||'')}" placeholder="Type car / vehicle name" style="width:100%;padding:9px;border:1px solid #ddd;border-radius:8px;margin-top:4px;"></label>
+      <label style="font-size:11px;font-weight:800;grid-column:1/-1;">Operator Name(s)<input id="operator-name-${s.slot}" type="text" value="${escHtml(s.operator_name||'')}" placeholder="Type operator name(s)" style="width:100%;padding:9px;border:1px solid #ddd;border-radius:8px;margin-top:4px;"></label>
+      ${bagChoiceHtml(s.slot, s.bag_numbers)}
+    </div>
   </div>`).join('');
 }
 
@@ -1980,7 +2043,9 @@ async function saveTransportSettings(){
   const slots=[1,2,3,4].map(slot=>({
     slot,
     driver_name:String(document.getElementById(`driver-name-${slot}`)?.value||'').trim(),
-    vehicle_name:String(document.getElementById(`vehicle-name-${slot}`)?.value||'').trim()
+    vehicle_name:String(document.getElementById(`vehicle-name-${slot}`)?.value||'').trim(),
+    operator_name:String(document.getElementById(`operator-name-${slot}`)?.value||'').trim(),
+    bag_numbers:collectBagChoices(slot)
   }));
   transportSlots=normalizeTransportSlots(slots);
   try { localStorage.setItem('bb_transport_slots', JSON.stringify(transportSlots)); } catch(e) {}
@@ -1989,8 +2054,8 @@ async function saveTransportSettings(){
     const data=await apiCall('save-transport-settings',{method:'POST',body:{slots:transportSlots}});
     transportSlots=normalizeTransportSlots(data.slots||transportSlots);
     try { localStorage.setItem('bb_transport_slots', JSON.stringify(transportSlots)); } catch(e) {}
-    if(status) status.textContent='✅ Driver and vehicle names saved to Turso.';
-    renderDrivers(); renderDashboard(); renderAll(); renderPacking();
+    if(status) status.textContent='✅ Driver, car, operator and bag selections saved to Turso.';
+    renderDrivers(); renderDashboard(); renderAll(); renderPacking(); renderRoutePlanner();
   } catch(e) {
     if(status) status.textContent=`⚠️ Could not save to Turso: ${e.message}`;
   }
@@ -2012,6 +2077,7 @@ function openManualBookingModal(){
       <input id="manual-balloons" type="text" placeholder="Balloon colours / requirements" style="padding:10px;border:1px solid #ccc;border-radius:8px;">
       <input id="manual-setup" type="text" placeholder="Setup surface / setup notes" style="padding:10px;border:1px solid #ccc;border-radius:8px;">
       <textarea id="manual-notes" placeholder="Packing / delivery notes" style="padding:10px;border:1px solid #ccc;border-radius:8px;min-height:70px;"></textarea>
+      <label style="font-size:11px;font-weight:800;">Delivery order<input id="manual-delivery-order" type="number" min="1" step="1" placeholder="1, 2, 3..." style="width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;margin-top:4px;"></label>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><label style="font-size:11px;font-weight:800;">Driver<select id="manual-driver" style="width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;margin-top:4px;">${driverAssignmentOptions('')}</select></label><label style="font-size:11px;font-weight:800;">Vehicle<select id="manual-vehicle" style="width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;margin-top:4px;">${vehicleAssignmentOptions('')}</select></label></div>
       <select id="manual-status" style="padding:10px;border:1px solid #ccc;border-radius:8px;"><option value="confirmed">Confirmed</option><option value="pending">Pending</option></select>
       <button class="btn btn-pink" style="width:100%;padding:13px;" onclick="saveManualBooking()">💾 Save Last-Minute Booking</button>
@@ -2045,6 +2111,7 @@ async function saveManualBooking(){
     setup:String(document.getElementById('manual-setup')?.value||'').trim(),
     balloonColors:String(document.getElementById('manual-balloons')?.value||'').trim(),
     _delivTime:String(document.getElementById('manual-delivery-time')?.value||'').trim(),
+    _deliveryOrder:Math.max(0,parseInt(document.getElementById('manual-delivery-order')?.value||'0',10)||0),
     _collectTime:String(document.getElementById('manual-collection-time')?.value||'').trim(),
     _hubNotes:'', _delivered:false, _collected:false,
     _assignedDriver:normalizeDriverAssignment(document.getElementById('manual-driver')?.value||''),
@@ -2062,6 +2129,54 @@ async function saveManualBooking(){
   } catch(e) {
     if(statusEl) statusEl.textContent=`⚠️ Could not save: ${e.message}`;
   }
+}
+
+
+function routePlannerDefaultDate(){
+  const input=document.getElementById('route-date');
+  if(input && input.value) return input.value;
+  const today=fmtDate(new Date());
+  const future=allBookings.filter(b=>b.status!=='cancelled'&&b.date&&b.date>=today).map(b=>b.date).sort()[0];
+  const value=future||today;
+  if(input) input.value=value;
+  return value;
+}
+function shiftRouteDate(days){
+  const input=document.getElementById('route-date'); if(!input)return;
+  const ds=input.value||routePlannerDefaultDate();
+  const d=new Date(ds+'T00:00:00'); d.setDate(d.getDate()+Number(days||0));
+  input.value=fmtDate(d); renderRoutePlanner();
+}
+async function syncRoutePlanner(){ await syncDbNow(true); renderRoutePlanner(); }
+function renderRoutePlanner(){
+  const list=document.getElementById('route-planner-list'); const summary=document.getElementById('route-summary');
+  if(!list||!summary)return;
+  const ds=routePlannerDefaultDate();
+  const bookings=allBookings.filter(b=>b.status!=='cancelled'&&b.date===ds).sort((a,b)=>{
+    const ao=Number(a._deliveryOrder||0)||9999, bo=Number(b._deliveryOrder||0)||9999;
+    return ao-bo || (a._delivTime||'99:99').localeCompare(b._delivTime||'99:99') || String(a.name||'').localeCompare(String(b.name||''));
+  });
+  if(!bookings.length){ summary.innerHTML=''; list.innerHTML=`<div class="empty"><div class="empty-icon">🔢</div><div class="empty-title">No deliveries for ${escHtml(formatDateNice(ds))}</div><div class="empty-sub">Choose another delivery day.</div></div>`; return; }
+  const used={}; bookings.forEach(b=>{const n=Number(b._deliveryOrder||0);if(n>0)used[n]=(used[n]||0)+1;});
+  const duplicates=Object.entries(used).filter(([,c])=>c>1).map(([n])=>n);
+  const missing=bookings.filter(b=>!Number(b._deliveryOrder||0)).length;
+  summary.innerHTML=`<div class="pack-summary"><strong>${bookings.length} delivery${bookings.length!==1?'ies':'y'}</strong> for ${escHtml(formatDateNice(ds))} • ${missing} without a delivery number${duplicates.length?` • ⚠️ Duplicate number(s): ${duplicates.join(', ')}`:''}<br><span style="color:#777;">Enter the sequence manually. Number 1 is the first delivery. Changes save to Turso and are shared across devices.</span></div>`;
+  list.innerHTML=bookings.map(b=>{
+    const slot=teamSlotForBooking(b), product=getCastleName(b._source,b.castleId,b);
+    return `<div class="card" style="border-left:5px solid var(--purple);">
+      <div style="display:grid;grid-template-columns:88px 1fr;gap:10px;align-items:start;">
+        <div style="text-align:center;"><div style="font-size:10px;font-weight:900;color:#777;">DELIVERY #</div><input type="number" min="1" step="1" value="${Number(b._deliveryOrder||0)||''}" placeholder="#" onchange="updateDeliveryOrder('${b._id}',this.value)" style="width:72px;padding:10px 5px;text-align:center;font-size:20px;font-weight:1000;border:2px solid var(--purple);border-radius:10px;"></div>
+        <div><div style="font-size:16px;font-weight:1000;">${escHtml(b.name||'Unknown customer')}</div><div style="font-size:12px;color:#555;margin-top:3px;">🏰 ${escHtml(product)}</div><div style="font-size:12px;color:#555;margin-top:3px;">📍 ${escHtml(b.addr||'No address')}</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+        <label style="font-size:11px;font-weight:900;">Delivery time<input type="time" value="${escHtml(b._delivTime||'')}" onchange="updateTime('${b._id}','deliv',this.value)" style="width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;margin-top:4px;"></label>
+        <label style="font-size:11px;font-weight:900;">Driver<select onchange="updateAssignedDriver('${b._id}',this.value)" style="width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;margin-top:4px;">${driverAssignmentOptions(b._assignedDriver)}</select></label>
+        <label style="font-size:11px;font-weight:900;">Car / Vehicle<select onchange="updateAssignedVehicle('${b._id}',this.value)" style="width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;margin-top:4px;">${vehicleAssignmentOptions(b._assignedVehicle)}</select></label>
+        <div style="font-size:11px;font-weight:900;">Team details<div style="margin-top:4px;padding:9px;background:#f7f7f7;border-radius:8px;line-height:1.5;">👷 ${escHtml(slot?operatorDisplay(slot):'Operator not assigned')}<br>🎒 ${escHtml(slot?bagDisplay(slot):'Bag numbers not assigned')}</div></div>
+      </div>
+      <div style="display:flex;gap:7px;margin-top:9px;flex-wrap:wrap;">${b.phone?`<button class="btn btn-green btn-sm" onclick="callClient('${String(b.phone).replace(/'/g,'')}')">Call</button>`:''}${b.addr?`<button class="btn btn-blue btn-sm" onclick="mapsNav('${String(b.addr).replace(/'/g,'')}')">Navigate</button>`:''}<button class="btn btn-gray btn-sm" onclick="openModal('${b._id}')">Customer</button></div>
+    </div>`;
+  }).join('');
 }
 
 // ─── PACKING LIST ─────────────────────────────────────────────────────────
@@ -2082,6 +2197,8 @@ function driverBookingCard(b,ds){
     <div style="font-size:12px;color:#555;margin-top:4px;">${isDelivery?'🚚 DELIVERY ':''}${isCollection?'🔄 COLLECTION ':''}${escHtml((isDelivery?b._delivTime:b._collectTime)||'Time not set')}</div>
     <div style="font-size:12px;margin-top:4px;">🏰 ${escHtml(product)}${Array.isArray(b.extras)&&b.extras.length?' • '+escHtml(b.extras.join(', ')):''}</div>
     <div style="font-size:12px;margin-top:4px;font-weight:900;color:#6a1b9a;">🚙 Vehicle: ${escHtml(vehicleAssignmentLabel(b._assignedVehicle))}</div>
+    ${teamSlotForBooking(b)?`<div style="font-size:12px;margin-top:4px;">👷 ${escHtml(operatorDisplay(teamSlotForBooking(b)))} • 🎒 ${escHtml(bagDisplay(teamSlotForBooking(b)))}</div>`:''}
+    ${Number(b._deliveryOrder||0)>0?`<div style="font-size:12px;margin-top:4px;font-weight:900;color:#6a1b9a;">🔢 Delivery #${Number(b._deliveryOrder)}</div>`:''}
     <div style="font-size:12px;margin-top:4px;">📍 ${escHtml(b.addr||'No address')}</div>
     <div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap;">
       ${b.phone?`<button class="btn btn-green btn-sm" onclick="callClient('${String(b.phone).replace(/'/g,'')}')">Call</button>`:''}
@@ -2097,9 +2214,9 @@ function renderDrivers(){
     const key=driverKey(slot);
     const total=allBookings.filter(b=>b.status!=='cancelled'&&normalizeDriverAssignment(b._assignedDriver)===key&&days.some(x=>b.date===x.date||(b.edate||b.date)===x.date)).length;
     return `<div class="card" style="padding:0;overflow:hidden;margin-bottom:12px;">
-      <div style="padding:13px 14px;background:linear-gradient(135deg,var(--teal),var(--purple));color:white;font-size:17px;font-weight:900;">🚚 Driver ${slot}${String(driverSlot(slot)?.driver_name||'').trim()?': '+escHtml(driverSlot(slot).driver_name):''} <span style="font-size:11px;opacity:.9;">• ${total} booking${total!==1?'s':''}</span></div>
+      <div style="padding:13px 14px;background:linear-gradient(135deg,var(--teal),var(--purple));color:white;font-size:17px;font-weight:900;">🚚 Driver ${slot}${String(driverSlot(slot)?.driver_name||'').trim()?': '+escHtml(driverSlot(slot).driver_name):''} <span style="font-size:11px;opacity:.9;">• ${total} booking${total!==1?'s':''}</span><div style="font-size:11px;margin-top:5px;opacity:.95;">🚙 ${escHtml(vehicleDisplay(slot))} • 👷 ${escHtml(operatorDisplay(slot))} • 🎒 ${escHtml(bagDisplay(slot))}</div></div>
       <div style="padding:10px;">${days.map((day,i)=>{
-        const bs=allBookings.filter(b=>b.status!=='cancelled'&&normalizeDriverAssignment(b._assignedDriver)===key&&(b.date===day.date||(b.edate||b.date)===day.date)).sort((a,b)=>(a._delivTime||a._collectTime||'99:99').localeCompare(b._delivTime||b._collectTime||'99:99'));
+        const bs=allBookings.filter(b=>b.status!=='cancelled'&&normalizeDriverAssignment(b._assignedDriver)===key&&(b.date===day.date||(b.edate||b.date)===day.date)).sort((a,b)=>{const ao=Number(a._deliveryOrder||0)||9999,bo=Number(b._deliveryOrder||0)||9999;return ao-bo||(a._delivTime||a._collectTime||'99:99').localeCompare(b._delivTime||b._collectTime||'99:99');});
         const id=`drv-${di}-${i}`;
         return `<div style="border:1px solid var(--border);border-radius:10px;margin-bottom:8px;overflow:hidden;">
           <button onclick="document.getElementById('${id}').style.display=document.getElementById('${id}').style.display==='none'?'block':'none'" style="width:100%;border:0;background:#fafafa;padding:11px;text-align:left;font-weight:900;cursor:pointer;display:flex;justify-content:space-between;"><span>${day.name} • ${formatDateNice(day.date)}</span><span>${bs.length} ▾</span></button>
@@ -2229,7 +2346,7 @@ function packingItemsForBooking(b){
     add('Safety gear / goggles','Activity kit');
     add('Ammo / gel balls as booked','Activity kit');
   }
-  // Booking-specific physical requirements must never disappear from Kevin's list.
+  // Booking-specific physical requirements must never disappear from the shared packing list.
   // Balloon colours/details are treated as a packable requirement when present.
   if(String(b.balloonColors||'').trim() && !/^(no|none|n\/a)$/i.test(String(b.balloonColors).trim())){
     add('Balloons / balloon setup: '+String(b.balloonColors).trim(),'Booked extras');
@@ -2278,7 +2395,7 @@ function renderPacking(){
       <div class="pack-head">
         <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
           <div><div class="pack-title">${escHtml(b.name||'Unknown customer')}</div>
-          <div class="pack-meta">${escHtml(b.date||'')} ${b._delivTime?' • '+escHtml(b._delivTime):''} • Bubble Bounce Inflatables<br>${escHtml(b.addr||'No address')}</div><div style="margin-top:8px;padding:10px;border-radius:9px;background:#fff3e0;font-size:15px;font-weight:900;color:#bf360c;">🚙 PACK INTO: ${escHtml(b._assignedVehicle ? vehicleAssignmentLabel(b._assignedVehicle) : '⚠️ VEHICLE NOT ASSIGNED')}</div></div>
+          <div class="pack-meta">${escHtml(b.date||'')} ${b._delivTime?' • '+escHtml(b._delivTime):''} • Bubble Bounce Inflatables<br>${escHtml(b.addr||'No address')}</div><div style="margin-top:8px;padding:10px;border-radius:9px;background:#fff3e0;font-size:15px;font-weight:900;color:#bf360c;">🚙 PACK INTO: ${escHtml(b._assignedVehicle ? vehicleAssignmentLabel(b._assignedVehicle) : '⚠️ VEHICLE NOT ASSIGNED')}</div>${teamSlotForBooking(b)?`<div style="margin-top:6px;font-size:12px;font-weight:800;color:#555;">👷 Operator(s): ${escHtml(operatorDisplay(teamSlotForBooking(b)))} • 🎒 Bag(s): ${escHtml(bagDisplay(teamSlotForBooking(b)))}</div>`:''}</div>
           <span class="badge ${complete?'badge-confirmed':'badge-pending'}">${complete?'✅ PACKED':'📦 PACK'}</span>
         </div>
       </div>`;
@@ -2301,7 +2418,7 @@ function renderPacking(){
     }
     out+='</div>';
   });
-  summary.innerHTML=`<div class="pack-summary"><strong>${bookings.length} booking${bookings.length!==1?'s':''}</strong> to pack • <strong>${done}/${total}</strong> checklist items ticked.<br><span style="color:#777;">Kevin's list is pulled from the shared Turso database for every non-cancelled delivery booking in this date range. Packing ticks are shared between devices. Each booking shows the vehicle it must be packed into — independent of driver assignment. Main booked equipment, extras and balloon requirements are included, with standard setup/safety kit added for inflatable bookings.</span></div>`;
+  summary.innerHTML=`<div class="pack-summary"><strong>${bookings.length} booking${bookings.length!==1?'s':''}</strong> to pack • <strong>${done}/${total}</strong> checklist items ticked.<br><span style="color:#777;">The packing list is pulled from the shared Turso database for every non-cancelled delivery booking in this date range. Packing ticks are shared between devices. Each booking shows the vehicle it must be packed into — independent of driver assignment. Main booked equipment, extras and balloon requirements are included, with standard setup/safety kit added for inflatable bookings.</span></div>`;
   list.innerHTML=out;
 }
 
@@ -2485,6 +2602,7 @@ function normalizeDbBooking(tableName, row, idx) {
     setup: String(firstValue(row, ['setup','setup_notes','setup_instructions'], '')),
     balloonColors: String(firstValue(row, ['balloon_colours','balloon_colors','balloon_colour','balloon_color'], '')),
     _delivTime: String(firstValue(row, ['delivery_time','deliver_time','dropoff_time','start_time','time'], '')),
+    _deliveryOrder: Math.max(0, Number(firstValue(row, ['delivery_order','route_order','sequence'], 0)) || 0),
     _collectTime: String(firstValue(row, ['collection_time','collect_time','pickup_time','return_time'], '')),
     _delivered: !!firstValue(row, ['delivered','is_delivered'], false),
     _collected: !!firstValue(row, ['collected','is_collected'], false),
