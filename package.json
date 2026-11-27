@@ -1,6 +1,6 @@
 {
   "name": "bubble-bounce-inflatables-delivery-hub",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "private": true,
   "description": "Bubble Bounce Inflatables Delivery Hub for Render with Turso bookings, shared packing checklist, manual driver/operator names, Bubble/Castle bag allocation, persistent vehicles, and manual booking workflow",
   "main": "server.js",

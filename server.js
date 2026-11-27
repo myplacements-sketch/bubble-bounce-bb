@@ -117,8 +117,13 @@ async function ensureSchema(client) {
     });
   }
 
-  // Remove legacy prefilled driver names. Driver names are now always entered manually in the Drivers tab.
-  await client.execute("UPDATE transport_slots SET driver_name = '', updated_at = CURRENT_TIMESTAMP WHERE lower(trim(driver_name)) IN ('thomas','mike')");
+  // Remove only the two old prefilled driver names. Keep this migration non-blocking so
+  // an older Turso transport_slots schema can never prevent the app from starting.
+  try {
+    await client.execute("UPDATE transport_slots SET driver_name = '' WHERE lower(trim(driver_name)) IN ('thomas','mike')");
+  } catch (err) {
+    console.warn('Legacy driver-name cleanup skipped:', err.message || err);
+  }
 
   await client.execute('CREATE INDEX IF NOT EXISTS idx_bookings_date ON bookings(booking_date)');
   await client.execute('CREATE INDEX IF NOT EXISTS idx_bookings_business ON bookings(business)');

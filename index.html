@@ -461,6 +461,23 @@
 </style>
 </head>
 <body class="app-locked">
+<div id="startup-error" style="display:none;position:fixed;inset:0;z-index:100000;background:#fff;padding:24px;font-family:Arial,sans-serif;overflow:auto;">
+  <div style="max-width:620px;margin:50px auto;border:2px solid #e83e8c;border-radius:16px;padding:20px;">
+    <div style="font-size:22px;font-weight:900;color:#7b4bb7;">Bubble Bounce Inflatables Delivery Hub</div>
+    <div style="margin-top:10px;font-size:14px;line-height:1.5;">The app hit a startup error instead of loading normally.</div>
+    <pre id="startup-error-text" style="white-space:pre-wrap;background:#f7f7f7;padding:12px;border-radius:10px;margin-top:12px;font-size:12px;"></pre>
+  </div>
+</div>
+<script>
+window.addEventListener('error', function(e){
+  var box=document.getElementById('startup-error'), txt=document.getElementById('startup-error-text');
+  if(box&&txt){txt.textContent=(e.message||'Unknown browser error')+(e.filename?'\n'+e.filename+':'+e.lineno:'');box.style.display='block';}
+});
+window.addEventListener('unhandledrejection', function(e){
+  var box=document.getElementById('startup-error'), txt=document.getElementById('startup-error-text');
+  if(box&&txt){txt.textContent='Unhandled error: '+String(e.reason&&e.reason.message||e.reason||'Unknown error');box.style.display='block';}
+});
+</script>
 
 <div class="pin-gate" id="pin-gate">
   <div class="pin-card">
